@@ -1,0 +1,129 @@
+{"wholeNetworkFamilies":
+ {"other": 38, "btcd": 23, "Knots": 1994, "Core": 17914},
+ "usable": 7486,
+ "stuckAtSplit": 38,
+ "splitHeight": 961632,
+ "sample": 0,
+ "recordsSHA256":
+ "6230c29c72893e5bee08270e623eea108d3df9dcaa01008fd27994544a103249",
+ "processingRevision": "639fbb5e995c21a152f74523cf7ee570371d70a2",
+ "processedAt": "2026-12-03T06:39:42Z",
+ "peerListSHA256":
+ "75aa3e6903e25bc794cd71f06dfef4c032b4436e7017789d8bcaa370aff3a097",
+ "outcomes":
+ {"unreachable": 803, "timeout": 2395, "ok": 7486, "noCompactFilters": 12483},
+ "observedTip": 978582,
+ "observationEndedAt": "2026-12-03T06:39:36Z",
+ "networks":
+ {"tor":
+  {"usable": 3328,
+   "stuckAtSplit": 18,
+   "noCompactFilters": 6227,
+   "dialled": 11540,
+   "behind": 20,
+   "atTip": 3239},
+  "i2p":
+  {"usable": 2961,
+   "stuckAtSplit": 19,
+   "noCompactFilters": 1908,
+   "dialled": 5178,
+   "behind": 22,
+   "atTip": 2895},
+  "clearnet":
+  {"usable": 1197,
+   "stuckAtSplit": 1,
+   "noCompactFilters": 4348,
+   "dialled": 6449,
+   "behind": 2,
+   "atTip": 1192}},
+ "medianFeeFilterSatPerKvB": 100,
+ "inputSHA256":
+ "27e83a751b42bb4dc1dcfdc32269e7a7e2fa1df5054a126bd81266fa37dbceca",
+ "input":
+ {"unmatchedRecords": 0,
+  "sources": {"seeds": 159, "history": 8226, "gossip": 5877, "btcnodes": 21624},
+  "seeds": {"seeds": 9, "endpoints": 159},
+  "outcomes":
+  {"seeds": {"unreachable": 2, "timeout": 19, "ok": 138, "dialled": 159},
+   "notInBtcnodes":
+   {"unreachable": 519,
+    "timeout": 441,
+    "ok": 525,
+    "noCompactFilters": 58,
+    "dialled": 1543},
+   "history":
+   {"unreachable": 381,
+    "timeout": 775,
+    "ok": 7068,
+    "noCompactFilters": 2,
+    "dialled": 8226},
+   "gossip":
+   {"unreachable": 371,
+    "timeout": 590,
+    "ok": 4294,
+    "noCompactFilters": 622,
+    "dialled": 5877},
+   "btcnodes":
+   {"unreachable": 284,
+    "timeout": 1954,
+    "ok": 6961,
+    "noCompactFilters": 12425,
+    "dialled": 21624}},
+  "onlyFrom": {"seeds": 23, "history": 625, "gossip": 538, "btcnodes": 13646},
+  "historyKnown": 13727,
+  "historyDays": 7,
+  "gossip":
+  {"usableHeard": {"tor": 4025, "i2p": 1852, "clearnet": 0},
+   "seconds": 107,
+   "errors":
+   {"the promise linked to the Async was dropped": 17,
+    "no answer before the deadline": 2,
+    "The peer disconnected (SOCKS5 proxy": 6},
+   "asked": {"tor": 150, "i2p": 150, "clearnet": 0},
+   "answered": {"tor": 130, "i2p": 145, "clearnet": 0},
+   "alreadyListed": 5339,
+   "addresses": 274673,
+   "added": {"tor": 436, "i2p": 102, "clearnet": 0}},
+  "endpoints": 23167,
+  "date": "2026-12-03",
+  "byOverlay": {"tor": 11540, "i2p": 5178, "clearnet": 6449},
+  "btcnodes":
+  {"timestamp": 1796271664,
+   "status": "ok",
+   "sha256": "77d523cbf8c01db1a885d336072fe2981f5d8f32420923eea0fffb00b43ffbe3",
+   "problems": [],
+   "previous":
+   {"sha256":
+    "b122fd56e44fabe747ef027f466d7666782ed0a5c2e0f66d86d51ddbad0bb384",
+    "nodes": 21974,
+    "date": "2026-12-02"},
+   "nodes": 21630,
+   "latestHeight": 978564,
+   "dialable": 21624}},
+ "handshakeLatencyMsMedian": 5888,
+ "generatedAt": "2026-12-03T05:39:07Z",
+ "families":
+ {"other":
+  {"usable": 8,
+   "stuckAtSplit": 0,
+   "medianFeeFilterSatPerKvB": 100,
+   "behind": 0,
+   "atTip": 7},
+  "btcd": {"usable": 17, "stuckAtSplit": 0, "behind": 0, "atTip": 17},
+  "Knots":
+  {"usable": 899,
+   "stuckAtSplit": 37,
+   "medianFeeFilterSatPerKvB": 1000,
+   "behind": 38,
+   "atTip": 746},
+  "Core":
+  {"usable": 6562,
+   "stuckAtSplit": 1,
+   "medianFeeFilterSatPerKvB": 100,
+   "behind": 6,
+   "atTip": 6556}},
+ "expectedRecords": 23167,
+ "dialled": 23167,
+ "completeRun": true,
+ "behind": 44,
+ "aheadOfTip": 116}
