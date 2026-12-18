@@ -11488,6 +11488,189 @@
         "btcd": 23,
         "other": 44
       }
+    },
+    {
+      "behind": 34,
+      "coreUsable": 6751,
+      "date": "2026-12-18",
+      "dialled": 25124,
+      "families": {
+        "Core": {
+          "atTip": 6749,
+          "behind": 2,
+          "medianFeeFilterSatPerKvB": 189,
+          "stuckAtSplit": 0,
+          "usable": 6751
+        },
+        "Knots": {
+          "atTip": 720,
+          "behind": 32,
+          "medianFeeFilterSatPerKvB": 1000,
+          "stuckAtSplit": 31,
+          "usable": 860
+        },
+        "btcd": {
+          "atTip": 16,
+          "behind": 0,
+          "stuckAtSplit": 0,
+          "usable": 16
+        },
+        "other": {
+          "atTip": 12,
+          "behind": 0,
+          "medianFeeFilterSatPerKvB": 1000,
+          "stuckAtSplit": 0,
+          "usable": 14
+        }
+      },
+      "handshakeLatencyMsMedian": 8048,
+      "input": {
+        "btcnodes": {
+          "dialable": 23123,
+          "latestHeight": 980660,
+          "nodes": 23135,
+          "previous": {
+            "date": "2026-12-17",
+            "nodes": 22930,
+            "sha256": "f65e03cccab44c5f245511448a6ba9783cb83e607f0252aa7603230b8e104b1e"
+          },
+          "problems": [],
+          "sha256": "dd2e99e51edead03ec0e6e8196a05506bfac43658636c55f91df6c538c7cd44c",
+          "status": "ok",
+          "timestamp": 1797590918
+        },
+        "byOverlay": {
+          "clearnet": 7135,
+          "i2p": 5334,
+          "tor": 12655
+        },
+        "date": "2026-12-18",
+        "endpoints": 25124,
+        "gossip": {
+          "added": {
+            "clearnet": 0,
+            "i2p": 85,
+            "tor": 599
+          },
+          "addresses": 278588,
+          "alreadyListed": 6480,
+          "answered": {
+            "clearnet": 0,
+            "i2p": 140,
+            "tor": 139
+          },
+          "asked": {
+            "clearnet": 0,
+            "i2p": 150,
+            "tor": 150
+          },
+          "errors": {
+            "The peer disconnected (SOCKS5 proxy": 13,
+            "no answer before the deadline": 1,
+            "the promise linked to the Async was dropped": 7
+          },
+          "seconds": 103,
+          "usableHeard": {
+            "clearnet": 0,
+            "i2p": 1733,
+            "tor": 5431
+          }
+        },
+        "historyDays": 7,
+        "historyKnown": 14379,
+        "onlyFrom": {
+          "btcnodes": 13772,
+          "gossip": 684,
+          "history": 998,
+          "seeds": 34
+        },
+        "outcomes": {
+          "btcnodes": {
+            "dialled": 23123,
+            "noCompactFilters": 14003,
+            "ok": 7221,
+            "timeout": 1598,
+            "unreachable": 301
+          },
+          "gossip": {
+            "dialled": 7164,
+            "noCompactFilters": 1946,
+            "ok": 4299,
+            "timeout": 361,
+            "unreachable": 558
+          },
+          "history": {
+            "dialled": 8654,
+            "noCompactFilters": 2,
+            "ok": 7286,
+            "timeout": 732,
+            "unreachable": 634
+          },
+          "notInBtcnodes": {
+            "dialled": 2001,
+            "noCompactFilters": 134,
+            "ok": 420,
+            "timeout": 573,
+            "unreachable": 874
+          },
+          "seeds": {
+            "dialled": 167,
+            "noCompactFilters": 13,
+            "ok": 125,
+            "timeout": 26,
+            "unreachable": 3
+          }
+        },
+        "seeds": {
+          "endpoints": 167,
+          "seeds": 9
+        },
+        "sources": {
+          "btcnodes": 23123,
+          "gossip": 7164,
+          "history": 8654,
+          "seeds": 167
+        },
+        "unmatchedRecords": 0
+      },
+      "knotsStuck": 31,
+      "knotsUsable": 860,
+      "medianFeeFilterSatPerKvB": 189,
+      "networks": {
+        "clearnet": {
+          "atTip": 1214,
+          "behind": 2,
+          "dialled": 7135,
+          "noCompactFilters": 4604,
+          "stuckAtSplit": 1,
+          "usable": 1219
+        },
+        "i2p": {
+          "atTip": 2806,
+          "behind": 15,
+          "dialled": 5334,
+          "noCompactFilters": 1992,
+          "stuckAtSplit": 14,
+          "usable": 2859
+        },
+        "tor": {
+          "atTip": 3477,
+          "behind": 17,
+          "dialled": 12655,
+          "noCompactFilters": 7541,
+          "stuckAtSplit": 16,
+          "usable": 3563
+        }
+      },
+      "observedTip": 980667,
+      "stuckAtSplit": 31,
+      "usable": 7641,
+      "wholeNetworkFamilies": {
+        "Core": 19556,
+        "Knots": 2152,
+        "btcd": 22,
+        "other": 48
+      }
     }
   ]
 }
