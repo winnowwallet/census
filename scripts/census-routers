@@ -1,0 +1,53 @@
+#!/bin/bash
+# The Tor and i2pd the census dials through. Homebrew has no Intel macOS
+# bottles for them, so installing them there compiles both and everything
+# under them, for an hour and a half or more. The compiled packages are kept
+# in one tarball between runs.
+#
+#   scripts/census-routers key            what the tarball is good for
+#   scripts/census-routers install FILE   from FILE if it works, else Homebrew
+#   scripts/census-routers pack FILE      save what is installed into FILE
+set -euo pipefail
+
+works() { tor --version > /dev/null 2>&1 && i2pd --version > /dev/null 2>&1; }
+
+case "${1:-}" in
+  key)
+    # A new release of either is compiled afresh the day Homebrew has it.
+    brew update --quiet > /dev/null 2>&1 || true
+    versions=$(brew info --json=v2 tor i2pd | python3 -c '
+import json, sys
+print("-".join("%s-%s_%s" % (f["name"], f["versions"]["stable"], f["revision"]) for f in json.load(sys.stdin)["formulae"]))')
+    [ -n "$versions" ]
+    echo "macos$(sw_vers -productVersion | cut -d. -f1)-$(uname -m)-$versions"
+    ;;
+  install)
+    if [ -f "$2" ]; then
+      if tar -xf "$2" -C "$(brew --prefix)" && works; then
+        echo "routers: restored from the last compile"
+        exit 0
+      fi
+      echo "::warning::the saved Tor and i2pd do not run here; installing them with Homebrew"
+      rm -f "$2"
+      brew uninstall --force --ignore-dependencies tor i2pd > /dev/null 2>&1 || true
+    fi
+    brew install tor i2pd > /dev/null 2>&1 || brew install tor i2pd
+    works
+    echo "routers: installed with Homebrew"
+    ;;
+  pack)
+    cd "$(brew --prefix)"
+    paths=()
+    # The libraries are found by their opt/ paths, so those links go too.
+    for name in tor i2pd $(brew deps --installed --union tor i2pd); do
+      for path in "Cellar/$name" "opt/$name" "etc/$name"; do
+        if [ -e "$path" ]; then paths+=("$path"); fi
+      done
+    done
+    tar -cf "$2" "${paths[@]}" bin/tor bin/i2pd
+    ;;
+  *)
+    echo "usage: $0 key | install FILE | pack FILE" >&2
+    exit 2
+    ;;
+esac

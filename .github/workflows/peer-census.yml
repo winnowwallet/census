@@ -16,7 +16,7 @@ name: Peer census
 # out on 2026-12-21 and 2026-12-24 and those days were lost): PeerConnection is built on
 # Network.framework, and the repository is public, so macOS minutes cost
 # nothing. Tor and I2P endpoints are most of the snapshot, so the job installs
-# Tor and an I2P router with Homebrew and dials them through local SOCKS
+# Tor and an I2P router (scripts/census-routers) and dials them through local SOCKS
 # ports. Either router failing to come up fails the run: a day dialled without
 # Tor or I2P would not be comparable with the others, and the first run showed
 # what that looks like (Tor took longer than three minutes to bootstrap, its
@@ -119,6 +119,40 @@ jobs:
           python3 -m unittest discover -s tests
           python3 comparison/2026-09-14-publication-guard/reproduce.py --check
 
+      - name: Name the saved routers
+        id: routers
+        # No key only means that nothing is restored or saved.
+        run: |
+          key=$(scripts/census-routers key) || key=""
+          echo "key=$key" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Restore the saved routers
+        if: steps.routers.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: routers.tar
+          key: routers-${{ steps.routers.outputs.key }}
+
+      - name: Install Tor and an I2P router
+        run: scripts/census-routers install routers.tar
+
+      - name: Pack the compiled routers
+        id: pack
+        if: steps.routers.outputs.key != '' && hashFiles('routers.tar') == ''
+        continue-on-error: true
+        run: scripts/census-routers pack "$PWD/routers.tar"
+
+      - name: Save the compiled routers
+        # Now rather than at the end, so that a run that fails later still
+        # spares the next one the compile.
+        if: steps.pack.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: routers.tar
+          key: routers-${{ steps.routers.outputs.key }}
+
       - name: Start Tor and an I2P router
         # Throwaway data directories under the runner's temp: nothing here
         # outlives the job. Tor has bootstrapped in anything from one to ten
@@ -131,7 +165,6 @@ jobs:
         # still dialed and recorded (the 2026-09-15 census was lost to a
         # router a few points under those marks after twenty minutes).
         run: |
-          brew install tor i2pd > /dev/null 2>&1 || brew install tor i2pd
           mkdir -p "$RUNNER_TEMP/tor" "$RUNNER_TEMP/i2pd"
           chmod 700 "$RUNNER_TEMP/tor"
           # A stock client keeps 32 circuits pending and learns its build
@@ -212,6 +245,13 @@ jobs:
           fi
           pgrep -x tor > /dev/null && echo "tor: still running" || echo "::warning::the tor process is gone"
           pgrep -x i2pd > /dev/null && echo "i2pd: still running" || echo "::warning::the i2pd process is gone"
+
+      - name: Keep the router logs
+        # Also when the dial fails or runs out of time: on 2026-12-25 Tor
+        # stopped answering partway, the job hit its limit, and the log that
+        # would have said why was lost with the runner.
+        if: always()
+        run: |
           # Which guards carried the dial, and how their circuits fared: Tor
           # keeps both in its state file and a clean stop flushes it. On
           # 2026-10-14 one guard took the Tor rate to 8.6%; same-day runs on

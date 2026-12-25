@@ -68,7 +68,9 @@ numbers describe observed endpoints: handshake outcomes, advertised services, an
   runs late (by hours, on the runs of 15–17 November 2026), so neither cron
   time is the hour of the dial.
 - `.github/workflows/census-retry.yml` — reruns a scheduled census once when
-  the step that starts Tor and I2P, or the publication step, failed.
+  installing or starting Tor and I2P failed, when the publication step failed,
+  or when the run hit its four-hour limit, and up to four times when GitHub
+  never gave it a runner.
 - `.github/workflows/test.yml` — on pull requests and on pushes to main that
   touch the code: builds the Swift tool, runs the Python tests and the
   comparison replay, and, in its `lean` job, builds and runs `census-test`.

@@ -11,6 +11,10 @@ name: Census retry
 # on 2026-12-21 and 2026-12-24) dialled nothing, so it is started again up to
 # four times, fifteen minutes apart, until a runner takes it. This job waits
 # and counts itself: it answers a run's first attempt only.
+# A run that hit the census's four-hour limit is started again once too: on
+# 2026-12-25 Tor stopped answering partway and every dead dial waited out its
+# timeout. GitHub reports that as cancelled, the same as a run someone stopped
+# by hand, so only a job that ran close to four hours counts.
 # A failed build is not retried (the same commit fails the same way), manual
 # runs are left to whoever started them, and a rerun is not retried again.
 
@@ -30,22 +34,36 @@ jobs:
   retry:
     if: >-
       github.repository == 'winnowwallet/census' &&
-      github.event.workflow_run.conclusion == 'failure' &&
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion) &&
       github.event.workflow_run.event == 'schedule' &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - name: Rerun after a Tor or publication failure, or when no runner came
+      - name: Rerun after a Tor or publication failure, a timeout, or when no runner came
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
           # Whether a runner ever took the run's latest attempt.
           assigned() { gh api "$api/jobs" --jq 'any(.jobs[]; (.runner_id // 0) != 0)'; }
           # The run's attempt and status, as "1 completed".
           state() { gh api "$api" --jq '"\(.run_attempt) \(.status)"'; }
+
+          if [ "$CONCLUSION" = cancelled ]; then
+            # The limit is peer-census.yml's timeout-minutes, 240.
+            minutes=$(gh api "$api/jobs" --jq '[.jobs[] | select((.runner_id // 0) != 0)
+              | ((.completed_at | fromdate) - (.started_at | fromdate)) / 60 | floor] | max // 0')
+            if [ "$minutes" -ge 238 ]; then
+              echo "ran out of time after $minutes minutes; starting it again"
+              gh run rerun "$RUN" --repo "$GITHUB_REPOSITORY"
+            else
+              echo "stopped by hand after $minutes minutes; left alone"
+            fi
+            exit 0
+          fi
 
           if [ "$(assigned)" = false ]; then
             for attempt in 1 2 3 4; do
@@ -76,7 +94,7 @@ jobs:
             --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | join(", ")')
           echo "failed steps: ${failed:-none}"
           case "$failed" in
-            "Start Tor and an I2P router"|"Publish the aggregate")
+            "Install Tor and an I2P router"|"Start Tor and an I2P router"|"Publish the aggregate")
               gh run rerun "$RUN" --repo "$GITHUB_REPOSITORY" ;;
             *)
               echo "Not a Tor or publication failure; left for a person" ;;
