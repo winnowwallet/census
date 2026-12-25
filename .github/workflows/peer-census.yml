@@ -12,7 +12,8 @@ name: Peer census
 # workflow, so this job deploys itself). Read-only against the network:
 # version, verack, a short wait for feefilter, disconnect.
 #
-# Runs on a GitHub-hosted macOS runner: PeerConnection is built on
+# Runs on a GitHub-hosted Intel macOS runner (the arm64 ones, macos-latest, ran
+# out on 2026-12-21 and 2026-12-24 and those days were lost): PeerConnection is built on
 # Network.framework, and the repository is public, so macOS minutes cost
 # nothing. Tor and I2P endpoints are most of the snapshot, so the job installs
 # Tor and an I2P router with Homebrew and dials them through local SOCKS
@@ -59,7 +60,7 @@ concurrency:
 jobs:
   census:
     if: github.repository == 'winnowwallet/census'
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

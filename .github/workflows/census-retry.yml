@@ -7,6 +7,10 @@ name: Census retry
 # afternoon was accepted at 54.8%. A rerun is a complete new run under every
 # publication check. Failed endpoints are never redialled and merged in, which
 # would give them a second chance that an accepted day's endpoints never get.
+# A run that GitHub never gave a runner (no step ran; the day was lost to this
+# on 2026-12-21 and 2026-12-24) dialled nothing, so it is started again up to
+# four times, fifteen minutes apart, until a runner takes it. This job waits
+# and counts itself: it answers a run's first attempt only.
 # A failed build is not retried (the same commit fails the same way), manual
 # runs are left to whoever started them, and a rerun is not retried again.
 
@@ -30,13 +34,44 @@ jobs:
       github.event.workflow_run.event == 'schedule' &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 180
     steps:
-      - name: Rerun after a Tor or publication failure
+      - name: Rerun after a Tor or publication failure, or when no runner came
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
         run: |
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          # Whether a runner ever took the run's latest attempt.
+          assigned() { gh api "$api/jobs" --jq 'any(.jobs[]; (.runner_id // 0) != 0)'; }
+          # The run's attempt and status, as "1 completed".
+          state() { gh api "$api" --jq '"\(.run_attempt) \(.status)"'; }
+
+          if [ "$(assigned)" = false ]; then
+            for attempt in 1 2 3 4; do
+              echo "attempt $attempt: no runner took it; starting it again in fifteen minutes"
+              sleep 900
+              now=$(state)
+              if [ "$now" != "$attempt completed" ]; then
+                echo "someone else restarted it (now: $now); leaving it to them"
+                exit 0
+              fi
+              gh run rerun "$RUN" --repo "$GITHUB_REPOSITORY"
+              # GitHub gives up on finding a runner after fifteen minutes. A
+              # failed poll is not an answer: ask again.
+              until [ "$(state || true)" = "$((attempt + 1)) completed" ]; do
+                sleep 60
+                if [ "$(assigned || true)" = true ]; then
+                  echo "attempt $((attempt + 1)): a runner took it"
+                  exit 0
+                fi
+              done
+              if [ "$(assigned)" = true ]; then exit 0; fi
+            done
+            echo "::error::no runner took the census in five attempts"
+            exit 1
+          fi
+
           failed=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json jobs \
             --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | join(", ")')
           echo "failed steps: ${failed:-none}"
