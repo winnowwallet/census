@@ -32,7 +32,9 @@ numbers describe observed endpoints: handshake outcomes, advertised services, an
   through local SOCKS5 proxies when `--tor-socks` / `--i2p-socks` are given,
   each overlay on its own queue with its own ceiling (`--parallel`,
   `--tor-parallel`, `--i2p-parallel`): a Tor client saturates, rather than
-  queues, past a few dozen concurrent rendezvous. `--peer-list` turns a run's
+  queues, past a few dozen concurrent rendezvous. `--tor-socks` takes several
+  proxies, comma-separated, and splits the dials evenly between them.
+  `--peer-list` turns a run's
   JSON lines into `census/peers.json`, the signed candidate list each wallet
   build bundles (below). `keygen`, `sign` and `verify` sign the list and check
   its signature; `--validate-peer-list` checks a list against the contract.
@@ -231,7 +233,7 @@ scripts/census-tables census.jsonl
 
 `gather` lists Tor and I2P endpoints only when their SOCKS port is given;
 without `--tor-socks` and `--i2p-socks` the list is clearnet alone. The daily
-run's concurrency and timeouts are in `.github/workflows/peer-census.yml`.
+run's concurrency, timeouts and number of Tor processes are in `.github/workflows/peer-census.yml`.
 
 ## Reading the numbers
 

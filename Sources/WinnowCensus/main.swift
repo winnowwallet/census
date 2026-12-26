@@ -44,7 +44,10 @@ struct Options: Sendable {
     var seed: UInt64 = 42
     /// SOCKS5 proxies for the hidden networks. Without one, that network's
     /// addresses are skipped rather than dialled and counted unreachable.
-    var torSocks: PeerEndpoint?
+    /// Tor may have several, each a Tor process of its own: one does all its
+    /// circuit work on a single thread, and on a slow machine the full
+    /// `torParallel` is more than that thread keeps up with.
+    var torSocks: [PeerEndpoint] = []
     var i2pSocks: PeerEndpoint?
     /// Hidden services answer slowly; a separate budget keeps the clearnet
     /// timeout honest.
@@ -98,7 +101,11 @@ private func parseOptions() -> Options {
         case "--timeout": options.timeout = .seconds(Double(args.next() ?? "") ?? 8)
         case "--feefilter-wait-ms": options.feeFilterWait = .milliseconds(Int(args.next() ?? "") ?? 1_500)
         case "--seed": options.seed = UInt64(args.next() ?? "") ?? 42
-        case "--tor-socks": options.torSocks = args.next().flatMap(parseHostPort)
+        case "--tor-socks": 
+            options.torSocks = (args.next() ?? "").split(separator: ",").map {
+                guard let proxy = parseHostPort(String($0)) else { fatalError("--tor-socks HOST:PORT[,HOST:PORT...]") }
+                return proxy
+            }
         case "--i2p-socks": options.i2pSocks = args.next().flatMap(parseHostPort)
         case "--hidden-timeout": options.hiddenTimeout = .seconds(Double(args.next() ?? "") ?? 25)
         case "--tip": options.tip = Int32(args.next() ?? "")
@@ -119,7 +126,7 @@ private func parseOptions() -> Options {
                    WinnowCensus keygen | sign [--key-env CENSUS_SIGNING_KEY] peers.json | verify [--public-key HEX] peers.json
                                 [--sample N] [--parallel 64] [--tor-parallel 32] [--i2p-parallel 64]
                                 [--timeout 8] [--feefilter-wait-ms 1500]
-                                [--tor-socks 127.0.0.1:9050] [--i2p-socks 127.0.0.1:4447] [--hidden-timeout 25]
+                                [--tor-socks 127.0.0.1:9050[,127.0.0.1:9051...]] [--i2p-socks 127.0.0.1:4447] [--hidden-timeout 25]
                                 [--tip HEIGHT]
             """)
             exit(0)
@@ -173,7 +180,7 @@ private func loadEndpoints(from url: URL, options: Options) throws -> [PeerEndpo
         let trimmed = key.trimmingCharacters(in: .whitespaces)
         guard let parsed = parseHostPort(trimmed) else { continue }
         let overlay = OverlayNetwork(host: parsed.host)
-        if overlay == .tor, options.torSocks == nil { continue }
+        if overlay == .tor, options.torSocks.isEmpty { continue }
         if overlay == .i2p, options.i2pSocks == nil { continue }
         guard let host = PublicationCatalog.canonicalHost(parsed.host, overlay: overlay) else { continue }
         let endpoint = PeerEndpoint(host: host, port: parsed.port)
@@ -182,14 +189,9 @@ private func loadEndpoints(from url: URL, options: Options) throws -> [PeerEndpo
     return endpoints
 }
 
-private func probe(_ endpoint: PeerEndpoint, options: Options) async -> Record {
+private func probe(_ endpoint: PeerEndpoint, via proxy: PeerEndpoint?, options: Options) async -> Record {
     let started = ContinuousClock.now
     let overlay = OverlayNetwork(host: endpoint.host)
-    let proxy: PeerEndpoint? = switch overlay {
-    case .clearnet: nil
-    case .tor: options.torSocks
-    case .i2p: options.i2pSocks
-    }
     let timeout = overlay == .clearnet ? options.timeout : options.hiddenTimeout
     let peer = PeerConnection(endpoint: endpoint, params: options.network,
                               localServices: 0, localStartHeight: 0, relayPreference: false,
@@ -425,28 +427,31 @@ actor RecordSink {
     }
 }
 
-/// Dials `endpoints` with at most `parallel` in flight, streaming records to `sink`.
-func crawl(_ endpoints: [PeerEndpoint], label: String, parallel: Int, options: Options,
+/// Dials `endpoints` with at most `parallel` in flight, streaming records to
+/// `sink`. The dials in flight are split evenly over `proxies`: each of the
+/// `parallel` slots keeps to one, however slowly another answers.
+func crawl(_ endpoints: [PeerEndpoint], label: String, parallel: Int, proxies: [PeerEndpoint], options: Options,
            sink: RecordSink) async -> [Record] {
     var records: [Record] = []
     var done = 0
-    await withTaskGroup(of: Record.self) { group in
+    await withTaskGroup(of: (Record, Int).self) { group in
         var next = 0
-        func enqueue() {
+        func enqueue(slot: Int) {
             guard next < endpoints.count else { return }
             let endpoint = endpoints[next]
             next += 1
-            group.addTask { await probe(endpoint, options: options) }
+            let proxy = proxies.isEmpty ? nil : proxies[slot % proxies.count]
+            group.addTask { (await probe(endpoint, via: proxy, options: options), slot) }
         }
-        for _ in 0 ..< min(parallel, endpoints.count) { enqueue() }
-        for await record in group {
+        for slot in 0 ..< min(parallel, endpoints.count) { enqueue(slot: slot) }
+        for await (record, slot) in group {
             records.append(record)
             done += 1
             await sink.write(record)
             if done % 200 == 0 || done == endpoints.count {
                 FileHandle.standardError.write(Data("\(label) \(done)/\(endpoints.count)\n".utf8))
             }
-            enqueue()
+            enqueue(slot: slot)
         }
     }
     return records
@@ -460,14 +465,15 @@ func crawlAll(_ endpoints: [PeerEndpoint], options: Options, output: FileHandle?
     let byOverlay = Dictionary(grouping: endpoints) { OverlayNetwork(host: $0.host) }
     return await withTaskGroup(of: [Record].self) { group in
         for (overlay, members) in byOverlay.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
-            let parallel = switch overlay {
-            case .clearnet: options.parallel
-            case .tor: options.torParallel
-            case .i2p: options.i2pParallel
+            let (parallel, proxies): (Int, [PeerEndpoint]) = switch overlay {
+            case .clearnet: (options.parallel, [])
+            case .tor: (options.torParallel, options.torSocks)
+            case .i2p: (options.i2pParallel, options.i2pSocks.map { [$0] } ?? [])
             }
             FileHandle.standardError.write(Data("\(overlay.rawValue): \(members.count) endpoints, \(parallel) at a time\n".utf8))
             group.addTask {
-                await crawl(members, label: overlay.rawValue, parallel: parallel, options: options, sink: sink)
+                await crawl(members, label: overlay.rawValue, parallel: parallel, proxies: proxies,
+                            options: options, sink: sink)
             }
         }
         var all: [Record] = []

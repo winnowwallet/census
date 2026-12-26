@@ -165,24 +165,32 @@ jobs:
         # still dialed and recorded (the 2026-09-15 census was lost to a
         # router a few points under those marks after twenty minutes).
         run: |
-          mkdir -p "$RUNNER_TEMP/tor" "$RUNNER_TEMP/i2pd"
-          chmod 700 "$RUNNER_TEMP/tor"
+          mkdir -p "$RUNNER_TEMP/i2pd"
           # A stock client keeps 32 circuits pending and learns its build
           # timeout from the fastest ones; under a few dozen concurrent
           # rendezvous both fall over (the log fills with "already have 32
           # general-purpose client circuits pending" and the timeout resets
           # every few seconds). Raise the one, fix the other.
-          nohup tor --SocksPort 9050 --DataDirectory "$RUNNER_TEMP/tor" --ClientOnly 1 \
-            --MaxClientCircuitsPending 256 --LearnCircuitBuildTimeout 0 --CircuitBuildTimeout 60 \
-            --Log "notice file $RUNNER_TEMP/tor.log" > /dev/null 2>&1 &
+          # Three of them, sixteen dials each: a Tor does its circuit work on
+          # one thread, and on the Intel runners 48 rendezvous are more than
+          # that thread keeps up with. Circuits pile up, every search through
+          # them slows, and in the end nothing answers (2026-12-25). Measured
+          # on 2026-12-26, 4,000 onions each: one Tor at 48 answered 14%,
+          # three at 16 answered 94%, as one at 48 did on arm64.
+          for port in 9050 9051 9052; do
+            mkdir -m 700 "$RUNNER_TEMP/tor-$port"
+            nohup tor --SocksPort "$port" --DataDirectory "$RUNNER_TEMP/tor-$port" --ClientOnly 1 \
+              --MaxClientCircuitsPending 256 --LearnCircuitBuildTimeout 0 --CircuitBuildTimeout 60 \
+              --Log "notice file $RUNNER_TEMP/tor-$port.log" > /dev/null 2>&1 &
+          done
           nohup i2pd --datadir="$RUNNER_TEMP/i2pd" --socksproxy.enabled=true --socksproxy.port=4447 \
             --httpproxy.enabled=false --sam.enabled=false --i2pcontrol.enabled=false \
             --http.enabled=true --http.port=7071 --log=file --logfile="$RUNNER_TEMP/i2pd.log" \
             --loglevel=warn > /dev/null 2>&1 &
           tor_ok=0; i2p_ok=0; rate=""; routers=""
           for i in $(seq 1 180); do
-            if [ "$tor_ok" = 0 ] && grep -q 'Bootstrapped 100%' "$RUNNER_TEMP/tor.log" 2>/dev/null; then
-              tor_ok=1; echo "tor: bootstrapped"
+            if [ "$tor_ok" = 0 ] && [ "$(cat "$RUNNER_TEMP"/tor-*.log 2>/dev/null | grep -c 'Bootstrapped 100%' || true)" = 3 ]; then
+              tor_ok=1; echo "tor: all three bootstrapped"
             fi
             if [ "$i2p_ok" = 0 ]; then
               page=$(curl -s --max-time 5 http://127.0.0.1:7071/ | sed 's/<[^>]*>/ /g' | tr -s ' \n' || true)
@@ -200,8 +208,8 @@ jobs:
             sleep 10
           done
           if [ "$tor_ok" = 0 ]; then
-            echo "::error::Tor did not bootstrap in thirty minutes"
-            tail -n 20 "$RUNNER_TEMP/tor.log" 2>/dev/null || true
+            echo "::error::Not every Tor bootstrapped in thirty minutes"
+            tail -n 20 "$RUNNER_TEMP"/tor-*.log 2>/dev/null || true
             exit 1
           fi
           if [ "$i2p_ok" = 0 ]; then
@@ -234,7 +242,7 @@ jobs:
           echo "snapshot tip $SNAPSHOT_TIP; sample ${SAMPLE}; fd limit $(ulimit -n); $(tor --version | head -n 1)"
           .build/release/WinnowCensus --input input.txt --parallel 128 --tor-parallel 48 --i2p-parallel 64 \
             --timeout 8 --hidden-timeout 30 \
-            --tor-socks 127.0.0.1:9050 --i2p-socks 127.0.0.1:4447 $SAMPLE_FLAG \
+            --tor-socks 127.0.0.1:9050,127.0.0.1:9051,127.0.0.1:9052 --i2p-socks 127.0.0.1:4447 $SAMPLE_FLAG \
             --out census.jsonl --summary-json summary.json | tee census-summary.txt
           .lake/build/bin/census-input annotate --report input.json --sources input-sources.txt \
             --records census.jsonl --summary summary.json
@@ -243,7 +251,8 @@ jobs:
           if [ "$SNAPSHOT_TIP" -gt 0 ] && [ "$GAP" -gt 100 ]; then
             echo "::warning::snapshot tip $SNAPSHOT_TIP is $GAP blocks from the peers' median $OBSERVED_TIP; heights are judged by the median"
           fi
-          pgrep -x tor > /dev/null && echo "tor: still running" || echo "::warning::the tor process is gone"
+          tors=$(pgrep -x tor | wc -l | tr -d ' ' || true)
+          [ "$tors" = 3 ] && echo "tor: all three still running" || echo "::warning::only $tors of the three tor processes are left"
           pgrep -x i2pd > /dev/null && echo "i2pd: still running" || echo "::warning::the i2pd process is gone"
 
       - name: Keep the router logs
@@ -257,11 +266,11 @@ jobs:
           # 2026-10-14 one guard took the Tor rate to 8.6%; same-day runs on
           # other guards ranged 55-76%.
           pkill -TERM -x tor 2>/dev/null && sleep 3 || true
-          grep -E '^(TorVersion|Guard) ' "$RUNNER_TEMP/tor/state" > tor-state.txt 2>/dev/null || true
-          cp "$RUNNER_TEMP/tor.log" tor.log 2>/dev/null || true
+          grep -E '^(TorVersion|Guard) ' "$RUNNER_TEMP"/tor-*/state 2>/dev/null | sed "s|^$RUNNER_TEMP/||" > tor-state.txt || true
+          cp "$RUNNER_TEMP"/tor-*.log . 2>/dev/null || true
           cp "$RUNNER_TEMP/i2pd.log" i2pd.log 2>/dev/null || true
           echo "tor warnings and errors:"
-          grep -hE '\[(warn|err)\]' tor.log 2>/dev/null | sed -E 's/^[A-Za-z]{3} [0-9]{2} [0-9:.]+ //' | sort | uniq -c | sort -rn | head -n 20 || true
+          grep -hE '\[(warn|err)\]' tor-*.log 2>/dev/null | sed -E 's/^[A-Za-z]{3} [0-9]{2} [0-9:.]+ //' | sort | uniq -c | sort -rn | head -n 20 || true
 
       - name: Publish the aggregate
         if: steps.scope.outputs.publish == 'true'
@@ -335,7 +344,7 @@ jobs:
             census-summary.txt
             Package.swift
             Package.resolved
-            tor.log
+            tor-*.log
             tor-state.txt
             i2pd.log
           retention-days: 14

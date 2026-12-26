@@ -6,8 +6,10 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import tempfile
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,6 +69,45 @@ class ContractTests(unittest.TestCase):
         self.assertTrue((self.root / 'public/2026-09-11.json').exists())
         days = json.loads((self.root / 'public/index.json').read_text())['days']
         self.assertEqual([d['date'] for d in days], ['2026-09-11'])
+    def test_tor_dials_are_split_over_the_proxies(self):
+        # Three SOCKS5 servers that note the host asked of them and refuse it.
+        asked, servers = [[], [], []], []
+        def serve(server, hosts):
+            while True:
+                try:
+                    client, _ = server.accept()
+                except OSError:
+                    return
+                with client:
+                    try:
+                        client.settimeout(5)
+                        client.recv(64)
+                        client.sendall(b'\x05\x00')
+                        request = client.recv(512)
+                        hosts.append(request[5:5 + request[4]].decode())
+                        client.sendall(b'\x05\x05\x00\x01' + bytes(6))
+                    except (OSError, IndexError):
+                        pass
+        for hosts in asked:
+            server = socket.create_server(('127.0.0.1', 0))
+            servers.append(server)
+            threading.Thread(target=serve, args=(server, hosts), daemon=True).start()
+        onions = [onion(n) for n in range(1, 31)]
+        (self.root / 'input.txt').write_text(''.join(f'{h}:8333\n' for h in onions))
+        proxies = ','.join(f'127.0.0.1:{s.getsockname()[1]}' for s in servers)
+        def dial(value):
+            return subprocess.run([str(BIN), '--input', str(self.root / 'input.txt'), '--out', str(self.root / 'out.jsonl'),
+                                   '--tor-parallel', '6', '--hidden-timeout', '5', '--tor-socks', value], capture_output=True)
+        try:
+            result = dial(proxies)
+            self.assertEqual(result.returncode, 0, result.stderr.decode())
+            self.assertEqual(set().union(*asked), set(onions))
+            self.assertTrue(all(asked), asked)
+            self.assertNotEqual(dial(proxies + ',nonsense').returncode, 0)
+        finally:
+            for server in servers:
+                server.close()
+
     def test_symmetric_extreme_heights(self):
         s, p = self.run_records([record('8.8.8.8', 900100), record('9.9.9.9', 899900), record('1.1.1.1', 900101),
                                  record('2.2.2.2', -2147483648), record('3.3.3.3', 2147483647)])
