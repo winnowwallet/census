@@ -30,8 +30,9 @@ concurrency:
 jobs:
   deploy:
     if: github.repository == 'winnowwallet/census'
-    # macOS for the validator: WalletCore is built on Network.framework.
-    runs-on: macos-latest
+    # macOS for the validator: WalletCore is built on Network.framework. Intel,
+    # as in peer-census.yml: the arm64 runners ran out in December 2026.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

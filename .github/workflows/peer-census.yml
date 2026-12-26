@@ -318,8 +318,8 @@ jobs:
           command: deploy
 
       - name: Keep the per-node detail for two weeks
-        # A rerun (census-retry.yml) shares the run's id; its artifact takes
-        # the attempt number so the failed attempt's logs are kept beside it.
+        # A rerun shares the run's id, and starting one deletes this artifact:
+        # census-retry.yml copies it first, a rerun by hand does not.
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

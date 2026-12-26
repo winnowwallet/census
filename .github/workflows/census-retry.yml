@@ -40,6 +40,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
+      - name: Fetch the failed run's records and logs
+        # Starting a run again deletes the artifact of its earlier attempt
+        # (seen on 2026-12-17 and 2026-12-25), and with it the Tor log that
+        # says what went wrong. A copy is kept here, under this run. A run
+        # that never had a runner has none.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --dir failed-run
+
+      - name: Keep them for two weeks
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: peer-census-${{ github.event.workflow_run.id }}-attempt-1
+          path: failed-run
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Rerun after a Tor or publication failure, a timeout, or when no runner came
         env:
           GH_TOKEN: ${{ github.token }}

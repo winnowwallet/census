@@ -8,9 +8,11 @@ on:
 permissions:
   contents: read
 jobs:
+  # Intel, as in peer-census.yml: the arm64 runners (macos-latest) ran out in
+  # December 2026, and this workflow waited for one that never came.
   contract:
-    runs-on: macos-latest
-    timeout-minutes: 20
+    runs-on: macos-26-intel
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash --noprofile --norc -e -o pipefail {0}
@@ -35,7 +37,7 @@ jobs:
   lean:
     # The census moving to Lean (WinnowCensus/): its crypto against published vectors, the Swift tool's
     # known answer and the published census/peers.json and its signature.
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 30
     defaults:
       run:
